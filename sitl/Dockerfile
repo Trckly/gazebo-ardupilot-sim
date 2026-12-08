@@ -31,16 +31,20 @@ RUN userdel -r ubuntu \
 
 USER ${USERNAME}
 ENV USER=${USERNAME}
-WORKDIR /home/${USERNAME}
+ENV HOME=/home/${USERNAME}
+ENV SITL_HOME_DIR=${HOME}/opt
+WORKDIR ${SITL_HOME_DIR}
 
 RUN git clone --depth 1 --branch ${ARDUPILOT_REV_TAG} --recurse-submodules --shallow-submodules https://github.com/ArduPilot/ardupilot.git
 
-WORKDIR ardupilot
+ENV SITL_DIR=ardupilot
+
+WORKDIR ${SITL_DIR}
 RUN Tools/environment_install/install-prereqs-ubuntu.sh -y
 
-ENV PATH="/home/${USERNAME}/ardupilot/Tools/autotest:$PATH"
+ENV PATH=${SITL_HOME_DIR}/${SITL_DIR}/Tools/autotest:$PATH
 ENV PATH=/usr/lib/ccache:$PATH
-ENV VIRTUAL_ENV=/home/${USERNAME}/venv-ardupilot
+ENV VIRTUAL_ENV=${HOME}/venv-ardupilot
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 RUN test "$(command -v python3)" = "${VIRTUAL_ENV}/bin/python3" \
@@ -49,3 +53,5 @@ RUN test "$(command -v python3)" = "${VIRTUAL_ENV}/bin/python3" \
 
 RUN ./waf configure --board sitl \
     && ./waf copter
+
+CMD ["bash", "-c", "sim_vehicle.py -v ArduCopter -f gazebo-iris --model JSON -N --sim-address=$$(getent hosts simulator | cut -d' ' -f1)"]
