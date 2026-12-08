@@ -11,23 +11,7 @@ services:
     container_name: gz-sim-container
     command: ["-v4", "iris_runway.sdf"]
     environment:
-      - DISPLAY=${DISPLAY}
-      - NVIDIA_DRIVER_CAPABILITIES=all
-
-      # Fixes headless EGL rendering on hybrid GPUs, from PX4 experience.
-      # Needed for cameras inside the simulation
-      - __NV_PRIME_RENDER_OFFLOAD=1
-      - __GLX_VENDOR_LIBRARY_NAME=nvidia
-      - __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
-    volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+      - SIM_PLATFORM=${SIM_PLATFORM:?.env file is unset, see .env.example for reference}
 
   sitl:
     build:
