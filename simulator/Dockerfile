@@ -5,12 +5,16 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG DEBIAN_FRONTEND=noninteractive
 ARG GZ_VERSION=harmonic
 ARG CMAKE_GENERATOR=Ninja
+ARG ARDUPILOT_GAZEBO_SHA=f116b03552d05c8d0b0bed5ed67033a1183121d1
+ARG USERNAME=non-root-user
 
 RUN apt-get update && apt-get install -y --no-install-recommends\
         curl \
         ca-certificates \
         lsb-release \
         gnupg \
+        sudo \
+        adduser \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://packages.osrfoundation.org/gazebo.gpg  \
@@ -40,19 +44,33 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     cppzmq-dev  \
     && rm -rf /var/lib/apt/lists/*
 
-ENV ARDUPILOT_PLUGIN_HOME=/opt
+RUN userdel -r ubuntu \
+    && adduser --uid 1000 --disabled-password --gecos '' ${USERNAME} \
+    && adduser ${USERNAME} sudo \
+    && echo '%sudo ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/simulator \
+    && echo 'Defaults env_keep += "DEBIAN_FRONTEND"' >> /etc/sudoers.d/simulator
+
+USER ${USERNAME}
+ENV USER=${USERNAME}
+ENV ARDUPILOT_PLUGIN_HOME=/home/${USERNAME}/opt
 
 WORKDIR ${ARDUPILOT_PLUGIN_HOME}
 
-RUN git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/ArduPilot/ardupilot_gazebo
+ENV PLUGIN_DIR_NAME=ardupilot_gazebo
 
-WORKDIR ardupilot_gazebo
+RUN git init ${PLUGIN_DIR_NAME}
+
+WORKDIR ${PLUGIN_DIR_NAME}
+
+RUN git remote add origin https://github.com/ArduPilot/ardupilot_gazebo.git \
+    && git fetch --depth 1 origin "${ARDUPILOT_GAZEBO_SHA}" \
+    && git checkout FETCH_HEAD
 
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     && cmake --build build -j"$(nproc)"
 
-ENV GZ_SIM_SYSTEM_PLUGIN_PATH=${ARDUPILOT_PLUGIN_HOME}/ardupilot_gazebo/build
-ENV GZ_SIM_RESOURCE_PATH=${ARDUPILOT_PLUGIN_HOME}/ardupilot_gazebo/models:${ARDUPILOT_PLUGIN_HOME}/ardupilot_gazebo/worlds
+ENV GZ_SIM_SYSTEM_PLUGIN_PATH=${ARDUPILOT_PLUGIN_HOME}/${PLUGIN_DIR_NAME}/build
+ENV GZ_SIM_RESOURCE_PATH=${ARDUPILOT_PLUGIN_HOME}/${PLUGIN_DIR_NAME}/models:/${ARDUPILOT_PLUGIN_HOME}/${PLUGIN_DIR_NAME}/worlds
 
 RUN test -f ${GZ_SIM_SYSTEM_PLUGIN_PATH}/libArduPilotPlugin.so \
     || { echo "libArduPilotPlugin.so file does not exist in ${GZ_SIM_SYSTEM_PLUGIN_PATH}"; exit 1; }
@@ -66,3 +84,5 @@ RUN grep -q "<fdm_addr>0\.0\.0\.0</fdm_addr>" ${ARDUPILOT_PLUGIN_HOME}/ardupilot
     || { echo "Pattern not found, file isn't changed ${ARDUPILOT_PLUGIN_HOME}/ardupilot_gazebo/models/iris_with_ardupilot/model.sdf"; exit 1; }
 
 ENTRYPOINT ["gz", "sim", "-s", "-r"]
+
+CMD ["-v4", "iris_runway.sdf"]
