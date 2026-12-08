@@ -5,6 +5,8 @@ services:
       args:
         - GZ_VERSION=harmonic
         - CMAKE_GENERATOR=Ninja
+        - ARDUPILOT_GAZEBO_SHA=f116b03552d05c8d0b0bed5ed67033a1183121d1
+        - USERNAME=non-root-user
     image: gz-sim:dev
     container_name: gz-sim-container
     command: ["-v4", "iris_runway.sdf"]
@@ -32,6 +34,7 @@ services:
       context: ./sitl
       args:
         - ARDUPILOT_REV_TAG=Copter-4.7.3
+        - USERNAME=non-root-user
         - SKIP_AP_GRAPHIC_ENV=1
         - SKIP_AP_COV_ENV=1
         - SKIP_AP_EXT_ENV=1
